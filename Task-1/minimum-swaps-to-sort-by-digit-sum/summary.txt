@@ -1,0 +1,1 @@
+Sort by digit sum then value; return array length minus permutation cycle count

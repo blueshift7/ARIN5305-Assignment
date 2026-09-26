@@ -1,0 +1,1 @@
+KMP match three parts in order minimizing window span

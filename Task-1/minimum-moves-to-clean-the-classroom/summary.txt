@@ -1,0 +1,1 @@
+BFS over position, energy, litter mask; decrement energy per move, reset on R, clear bit on L; return min moves
