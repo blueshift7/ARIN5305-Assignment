@@ -1,0 +1,95 @@
+1. Symptoms of the Identified Bug
+The program overcounts the number of covered buildings (returning false positives). Specifically, any building that is interior to a horizontal row (having at least one building to its left and right with the same y-coordinate) is erroneously counted as completely covered even if it has no buildings above or below it (not interior to a vertical column). This occurs because the bitmask constant `HORIZONTAL` is defined as `0x03` (`0b11`), which already encompasses the `VERTICAL` bitflag `0x01` (`0b01`). Consequently, setting `site.surrounded |= HORIZONTAL` sets both bits simultaneously, causing `site.surrounded == (VERTICAL | HORIZONTAL)` to evaluate to `true` for horizontally covered buildings regardless of their vertical coverage.
+
+2. Buggy Java Code Line
+Line 6:
+    private static final int VERTICAL = 0x01, HORIZONTAL = 0x03;
+
+3. Patch (Single-Line Modification)
+-     private static final int VERTICAL = 0x01, HORIZONTAL = 0x03;
++     private static final int VERTICAL = 0x01, HORIZONTAL = 0x02;
+
+4. Complete Version of the Fixed Program
+import java.util.Arrays;
+import java.util.Comparator;
+
+class Solution {
+
+    private static final int VERTICAL = 0x01, HORIZONTAL = 0x02;
+
+    private static final class Site {
+        final int x;
+        final int y;
+        int surrounded;
+
+        Site(int x, int y) {
+            this.x = x;
+            this.y = y;
+        }
+    }
+
+    public int countCoveredBuildings(int n, int[][] buildings) {
+        Site[] sites = new Site[buildings.length];
+
+        for (int i = 0; i < buildings.length; i++) {
+            sites[i] = new Site(buildings[i][0], buildings[i][1]);
+        }
+
+        // In a same-x run sorted by y, every non-endpoint building
+        // has another building both above and below it.
+        Arrays.sort(
+            sites,
+            Comparator.comparingInt((Site s) -> s.x)
+                      .thenComparingInt(s -> s.y)
+        );
+        markInteriorOfRuns(sites, true, VERTICAL);
+
+        // In a same-y run sorted by x, every non-endpoint building
+        // has another building both left and right of it.
+        Arrays.sort(
+            sites,
+            Comparator.comparingInt((Site s) -> s.y)
+                      .thenComparingInt(s -> s.x)
+        );
+        markInteriorOfRuns(sites, false, HORIZONTAL);
+
+        int covered = 0;
+        for (Site site : sites) {
+            if (site.surrounded == (VERTICAL | HORIZONTAL)) {
+                covered++;
+            }
+        }
+        return covered;
+    }
+
+    private void markInteriorOfRuns(
+        Site[] sites,
+        boolean groupByX,
+        int directionFlag
+    ) {
+        int first = 0;
+
+        while (first < sites.length) {
+            int key = groupByX ? sites[first].x : sites[first].y;
+            int afterLast = first + 1;
+
+            while (afterLast < sites.length) {
+                int nextKey = groupByX
+                    ? sites[afterLast].x
+                    : sites[afterLast].y;
+
+                if (nextKey != key) {
+                    break;
+                }
+                afterLast++;
+            }
+
+            // first and afterLast - 1 are extrema of this row/column.
+            for (int i = first + 1; i < afterLast - 1; i++) {
+                sites[i].surrounded |= directionFlag;
+            }
+
+            first = afterLast;
+        }
+    }
+}
